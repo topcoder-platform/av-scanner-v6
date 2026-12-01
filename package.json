@@ -21,6 +21,8 @@
     "test:dead-letter-integration": "tsx test/dead-letter-kafka.integration.ts"
   },
   "dependencies": {
+    "@aws-sdk/credential-providers": "3.1174.0",
+    "aws-msk-iam-sasl-signer-js": "1.0.3",
     "@aws-sdk/client-s3": "^3.1161.0",
     "@platformatic/kafka": "2.8.0",
     "axios": "1.20.0",

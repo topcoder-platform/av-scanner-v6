@@ -1,3 +1,4 @@
+import { mskIamOptions } from './msk-iam.js';
 import { Admin, Producer } from "@platformatic/kafka";
 import type { Logger } from "winston";
 
@@ -55,6 +56,7 @@ export class KafkaDeadLetterPublisher implements DeadLetterPublisher {
       timeout: 15_000,
       retries: 3,
       ...(this.config.kafka.tls ? { tls: this.config.kafka.tls } : {}),
+      ...mskIamOptions(this.config.kafka.brokers),
     };
   }
 
