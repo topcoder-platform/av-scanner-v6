@@ -1,3 +1,4 @@
+import { mskIamOptions } from './msk-iam.js';
 import {
   type CallbackWithPromise,
   Consumer,
@@ -947,6 +948,7 @@ export class KafkaConsumerRunner {
       retries: true,
       sessionTimeout: this.config.sessionTimeoutMs,
       ...(this.config.tls ? { tls: this.config.tls } : {}),
+      ...mskIamOptions(this.config.brokers),
     };
     this.consumer = this.consumerFactory(options);
     const consumerFailure = new Promise<never>((_resolve, reject) => {

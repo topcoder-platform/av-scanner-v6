@@ -414,3 +414,7 @@ Build stages using a versioned official Node image retain their configured
 version, and pnpm build arguments are explicitly declared in the consuming stage.
 
 The security dependency update uses Zod 4 while retaining the existing invalid-URL and boolean validation messages. The shared auth/Bus clients keep their native HTTP transport in production; tests explicitly inject their isolated fetch transport. Run `pnpm test:dependency-compat` to check the legacy minimatch adapter in addition to the normal test suite. Rebuild and deploy both the application and ClamAV images to refresh their OS packages.
+
+## Amazon MSK on ECS
+
+ECS injects `/config/common/global-appvar/MSK_IAM_BROKERS` as `MSK_IAM_BROKERS`. Set this SecureString to the comma-separated private IAM bootstrap addresses returned by MSK for the task region. The client verifies the broker certificate and signs each SASL/OAUTHBEARER handshake with its ECS task role. Provision its topic and consumer-group permissions before deployment. Local Kafka development can continue to use the existing broker settings.

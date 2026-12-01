@@ -316,6 +316,8 @@ Resources:
               ValueFrom: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${CommonParameterPrefix}/AUTH0_AUDIENCE
             - Name: AUTH0_PROXY_SERVER_URL
               ValueFrom: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${CommonParameterPrefix}/AUTH0_PROXY_SERVER_URL
+            - Name: MSK_IAM_BROKERS
+              ValueFrom: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${CommonParameterPrefix}/MSK_IAM_BROKERS
             - Name: KAFKA_URL
               ValueFrom: !Sub arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${CommonParameterPrefix}/KAFKA_URL
             - Name: KAFKA_MAX_BYTES
