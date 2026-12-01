@@ -4,7 +4,7 @@ import { mskIamOptions } from "../src/msk-iam.js";
 
 const broker = "b-1.cluster.abc.c1.kafka.us-east-1.amazonaws.com:9098";
 
-test("ECS requires the private IAM listener even when legacy brokers are configured", () => {
+void test("ECS requires the private IAM listener even when legacy brokers are configured", () => {
   assert.throws(
     () =>
       mskIamOptions(["localhost:9092"], {
@@ -27,7 +27,7 @@ test("ECS requires the private IAM listener even when legacy brokers are configu
   assert.equal(mskIamOptions(["localhost:9092"], {}), undefined);
 });
 
-test("IAM selects verified TLS and supplies an OAuth token provider", () => {
+void test("IAM selects verified TLS and supplies an OAuth token provider", () => {
   const options = mskIamOptions(["localhost:9092"], {
     MSK_IAM_BROKERS: broker,
     AWS_REGION: "us-east-1",
