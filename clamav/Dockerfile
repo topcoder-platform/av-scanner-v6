@@ -22,6 +22,9 @@ RUN mkdir -p /run/clamav /var/log/clamav \
     && chown -R clamav:clamav /run/clamav /var/log/clamav /var/lib/clamav
 COPY start.sh /usr/local/bin/start-clamav
 RUN chmod 0555 /usr/local/bin/start-clamav
+# Fargate copies these image directories into the task volumes at startup.
+VOLUME ["/var/lib/clamav", "/run/clamav", "/var/log/clamav", "/tmp"]
+
 USER clamav
 ENTRYPOINT ["/sbin/tini", "-g", "--", "/usr/local/bin/start-clamav"]
 CMD []
