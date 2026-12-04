@@ -222,6 +222,7 @@ Resources:
       TaskRoleArn: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:role/${TaskRoleName}
       ContainerDefinitions:
         - Name: app
+          User: app
           Image: !If
             - HasAppImageDigest
             - !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}/${AppRepositoryName}@${AppImageDigest}
@@ -355,6 +356,7 @@ Resources:
               awslogs-region: !Ref AWS::Region
               awslogs-stream-prefix: app
         - Name: filescanner
+          User: clamav
           Image: !If
             - HasClamAvImageDigest
             - !Sub ${AWS::AccountId}.dkr.ecr.${AWS::Region}.${AWS::URLSuffix}/${ClamAvRepositoryName}@${ClamAvImageDigest}

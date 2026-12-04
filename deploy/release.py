@@ -46,6 +46,13 @@ def release(aws, m, settings, publisher, tag):
     response = aws.call('ecs', 'describe-task-definition', taskDefinition=previous, include=['TAGS'])
     task, tags = response['taskDefinition'], response.get('tags', [])
     d.task_request(m, task, tags, {name: 'preflight@sha256:' + '0' * 64 for name in m['images']})
+    if m['environment'] == 'dev':
+        for container in task['containerDefinitions']:
+            d.require(d.non_root(container.get('user')) and container.get('logConfiguration'),
+                      'Install the development stack template with container users and logging before release')
+        for local, user in [('av-scanner-v6:candidate', 'app'), ('av-scanner-v6-clamav:candidate', 'clamav')]:
+            d.require(publisher.inspect(local)['Config']['User'] == user,
+                      'Image user differs from the development scanner task')
     # Each image gets its own scan budget after upload and digest verification.
     images = {name: publisher.publish(name, local, tag) for name, local in [('app', 'av-scanner-v6:candidate'), ('filescanner', 'av-scanner-v6-clamav:candidate')]}
     d.require(d.stable(d.read_service(aws, m), previous), 'Service changed during publication')
