@@ -1,5 +1,11 @@
 # av-scanner-v6 — Data flow and classification
 
+## Personally identifiable information (PII)
+
+**Submission documents.** The worker reads the submitted object from S3 and streams its bytes to ClamAV. An archive can contain names, contact details or other personal information supplied by the author. The filename or object key can also identify a person. [scan-processor.ts](../src/scan-processor.ts) · [types.ts](../src/types.ts)
+
+**Copies and results.** When object movement is enabled, the clean or quarantine copy retains the source document’s PII classification. A callback carries a verdict and file reference. Keep source files, quarantined copies and identifying filenames out of incident attachments. [s3.ts](../src/s3.ts) · [result-handler.ts](../src/result-handler.ts)
+
 ## Data in motion
 
 Validate the envelope, read S3 metadata and stream the object to clamd. Use the verdict and move policy to select the destination. When moving an object, copy it before callback delivery. Commit the Kafka offset after delivery succeeds and then remove the original when appropriate.
