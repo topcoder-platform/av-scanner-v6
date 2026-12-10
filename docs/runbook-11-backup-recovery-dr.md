@@ -22,9 +22,19 @@ aws s3api get-bucket-lifecycle-configuration --bucket "$SCAN_BUCKET" \
 
 For a regional outage, the incident commander and data owners must verify recoverable copies, keys, identity settings and dependencies in the proposed recovery region before directing traffic there. Regional failover capability and achieved recovery times require a recorded exercise.
 
-## Audit evidence outstanding
+## Proposed recovery objectives
 
-An approved recovery time objective (RTO), recovery point objective (RPO), retention settings and a dated restore exercise are needed to assess this procedure. Link the service owner’s approved objectives and the latest recovery receipt in the restricted audit record. An image deployment or passing health check alone cannot establish data recoverability.
+**RTO 4 hours for scanning. RPO zero lost accepted scan requests while the source object and broker record remain recoverable.** Verify the target by reconciling source objects, committed offsets and callback receipts in an isolated replay. Include quarantine handling in the exercise.
+
+These are engineering targets for owner review. A timed exercise is required to establish achieved recovery.
+
+## Evidence reviewed
+
+The service contract defines the order of object copy, callback, offset commit and deletion. Meeting the proposed recovery point depends on coordinated object retention and Kafka retention. Those two windows need a joint replay test.
+
+## Restore exercise and acceptance
+
+Record the exercise date, cutoff, selected recovery point, elapsed recovery time, measured data loss, validation result and service-owner decision. The reviewed records did not establish a completed service-level restore exercise or an approved RTO or RPO. Retain the restore transcript and approval in the restricted audit case.
 
 ## References and evidence
 
