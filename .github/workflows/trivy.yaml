@@ -53,3 +53,42 @@ jobs:
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
         with:
           sarif_file: trivy-results.sarif
+
+      - name: Check intermediate commits in the push
+        if: github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Keep Code Scanning attached to the tip. Summarize earlier snapshots by SHA.
+          list="$RUNNER_TEMP/trivy-commits"
+          jq -r --arg tip "$GITHUB_SHA" '.commits[].id | select(. != $tip)' "$GITHUB_EVENT_PATH" > "$list"
+          mapfile -t commits < "$list"
+          if (( ${#commits[@]} == 0 )); then exit 0; fi
+          for sha in "${commits[@]}"; do
+            [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          done
+          git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
+            fetch --quiet --no-tags --depth=1 origin "${commits[@]}"
+          unset GH_TOKEN
+          export TRIVY_CACHE_DIR="$GITHUB_WORKSPACE/.cache/trivy"
+          tree="$RUNNER_TEMP/trivy-snapshot"
+          report="$RUNNER_TEMP/trivy-snapshot.sarif"
+          for sha in "${commits[@]}"; do
+            git worktree add --quiet --detach "$tree" "$sha"
+            (cd "$tree" && trivy fs --include-dev-deps --scanners vuln,secret,misconfig,license \
+              --severity CRITICAL,HIGH,MEDIUM,UNKNOWN --format sarif --output "$report" .)
+            git worktree remove --force "$tree"
+            count=$(jq -e '[.runs[].results[]?] | length' "$report")
+            echo "Commit $sha — $count finding(s)" >> "$GITHUB_STEP_SUMMARY"
+            if (( count > 0 )); then
+              echo "::warning::Trivy reported $count finding(s) in $sha"
+              jq -r '.runs[].results[]?.ruleId' "$report" |
+                LC_ALL=C sed 's/[^a-zA-Z0-9.:@_+\/-]/_/g' | sort | uniq -c |
+                sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
+          if jq -e '.commits | length >= 2048' "$GITHUB_EVENT_PATH" > /dev/null; then
+            echo "::error::Push reached the event commit limit. Verify the full range separately."
+            exit 1
+          fi
