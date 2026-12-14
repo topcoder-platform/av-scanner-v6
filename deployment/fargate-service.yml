@@ -159,6 +159,44 @@ Conditions:
   HasKafkaVerificationSetting: !Not [!Equals [!Ref KafkaRejectUnauthorized, ""]]
 
 Resources:
+  # Customer-managed key for the scanner log group. Retained with the log group
+  # so archived events stay decryptable if the stack is ever removed.
+  ScannerLogKey:
+    Type: AWS::KMS::Key
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      Description: Encrypts the av-scanner-v6 CloudWatch Logs log group.
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowAccountAdministration
+            Effect: Allow
+            Principal:
+              AWS: !Sub arn:${AWS::Partition}:iam::${AWS::AccountId}:root
+            Action: kms:*
+            Resource: "*"
+          - Sid: AllowScannerLogGroupEncryption
+            Effect: Allow
+            Principal:
+              Service: !Sub logs.${AWS::Region}.${AWS::URLSuffix}
+            Action:
+              - kms:Encrypt*
+              - kms:Decrypt*
+              - kms:ReEncrypt*
+              - kms:GenerateDataKey*
+              - kms:Describe*
+            Resource: "*"
+            Condition:
+              ArnEquals:
+                kms:EncryptionContext:aws:logs:arn: !Sub arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/ecs/av-scanner-v6
+      Tags:
+        - Key: topcoder:application:Name
+          Value: AV Scanner v6
+        - Key: topcoder:operations:Environment
+          Value: !Ref EnvironmentName
+
   ScannerLogGroup:
     Type: AWS::Logs::LogGroup
     DeletionPolicy: Retain
@@ -166,6 +204,7 @@ Resources:
     Properties:
       LogGroupName: /aws/ecs/av-scanner-v6
       RetentionInDays: 14
+      KmsKeyId: !GetAtt ScannerLogKey.Arn
 
   ScannerTargetGroup:
     Type: AWS::ElasticLoadBalancingV2::TargetGroup

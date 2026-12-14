@@ -55,7 +55,11 @@ ECS service because sharing one can interfere with deployments.
   the new stack. It contains only the eight retained SSM parameters.
 - `deployment/fargate-service.yml` is the dedicated steady-state topology. It
   owns the new service, task family, log group, target group, attachment rule,
-  and the imported SSM parameters.
+  and the imported SSM parameters. The log group is encrypted with the
+  stack-owned, retained, rotating KMS key `ScannerLogKey`. Adopting that key is
+  an administrator stack update (CI reuses the previous template and its
+  CloudFormation role is scoped to the service); afterwards the stack has 14
+  resources instead of the 13 recorded in the checkpoint below.
 - `.circleci/config.yml` performs routine two-image deployments only after the
   manual bootstrap and zero-overlap cutover are complete.
 
