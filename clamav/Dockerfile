@@ -26,5 +26,7 @@ RUN chmod 0555 /usr/local/bin/start-clamav
 VOLUME ["/var/lib/clamav", "/run/clamav", "/var/log/clamav", "/tmp"]
 
 USER clamav
+HEALTHCHECK --interval=30s --timeout=5s --start-period=300s --retries=3 \
+  CMD ["clamdscan", "--config-file=/etc/clamav/clamd.conf", "--ping=1"]
 ENTRYPOINT ["/sbin/tini", "-g", "--", "/usr/local/bin/start-clamav"]
 CMD []
