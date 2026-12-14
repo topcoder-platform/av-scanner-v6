@@ -1,0 +1,55 @@
+name: Trivy Scanner
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  security-events: write
+
+jobs:
+  trivy-scan:
+    name: Trivy SAST and SCA
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Scan source and dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_INCLUDE_DEV_DEPS: "true"
+        with:
+          version: "v0.77.0"
+          scan-type: "fs"
+          scan-ref: "."
+          format: "sarif"
+          output: "trivy-results.sarif"
+          severity: "CRITICAL,HIGH,MEDIUM,LOW,UNKNOWN"
+          limit-severities-for-sarif: true
+          scanners: vuln,secret,misconfig,license
+          github-pat: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Report findings
+        shell: bash
+        run: |
+          jq -e '.runs | length > 0 and all(.[]; .tool.driver.name == "Trivy")' trivy-results.sarif > /dev/null
+          count=$(jq '[.runs[].results[]?] | length' trivy-results.sarif)
+          priority=$(jq '[.runs[] | .tool.driver.rules as $rules | .results[]? |
+            select($rules[.ruleIndex].properties.tags | any(. == "CRITICAL" or . == "HIGH" or . == "MEDIUM"))] | length' trivy-results.sarif)
+          echo "Trivy reported $count finding(s), including $priority medium or higher." >> "$GITHUB_STEP_SUMMARY"
+          if (( priority > 0 )); then
+            echo "::warning::Trivy reported $priority medium or higher finding(s). Review the security scan."
+          fi
+
+      - name: Publish Trivy results to code scanning
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4
+        with:
+          sarif_file: trivy-results.sarif
