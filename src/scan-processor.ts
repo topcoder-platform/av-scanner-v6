@@ -2,6 +2,7 @@ import { setTimeout as wait } from "node:timers/promises";
 import type { Logger } from "winston";
 
 import type { AppConfig } from "./config.js";
+import { captureStream, inspectContent } from "./content-policy.js";
 import { ClamAvSizeLimitError, S3ObjectNotFoundError } from "./errors.js";
 import { parseS3Url } from "./s3.js";
 import { Semaphore } from "./semaphore.js";
@@ -64,6 +65,21 @@ function missingSourcePayload(
   };
 }
 
+/**
+ * Reads a complete object body; used only when the scanner stopped reading
+ * before the end of a file that still needs content inspection.
+ *
+ * @param stream - Object body.
+ * @returns All bytes.
+ */
+async function readAll(stream: NodeJS.ReadableStream): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of stream) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+
 /** Coordinates S3 preflight, bounded ClamAV scanning, and result side effects. */
 export class ScanProcessor {
   private readonly scanSlots: Semaphore;
@@ -86,6 +102,41 @@ export class ScanProcessor {
     private readonly retryWait: RetryWait = (delayMs) => wait(delayMs),
   ) {
     this.scanSlots = new Semaphore(config.scan.concurrency);
+  }
+
+  /**
+   * Applies the post-ClamAV content policy (PDF active content, archive bombs).
+   * A violation is reported exactly like a signature match so the file follows
+   * the existing quarantine and callback path.
+   *
+   * @param content - Complete file bytes that ClamAV reported clean.
+   * @param source - Source location, for logging.
+   * @returns True when the file must be treated as infected.
+   */
+  private async violatesContentPolicy(
+    content: Buffer,
+    source: S3Location,
+  ): Promise<boolean> {
+    const verdict = await inspectContent(
+      content,
+      this.config.scan.contentPolicy,
+    );
+    if (verdict.blocked) {
+      this.logger.warn("File rejected by content policy", {
+        bucket: source.bucket,
+        key: source.key,
+        reason: verdict.reason,
+      });
+      return true;
+    }
+    if (verdict.note) {
+      this.logger.info("Content policy inspection was partial", {
+        bucket: source.bucket,
+        key: source.key,
+        note: verdict.note,
+      });
+    }
+    return false;
   }
 
   /**
@@ -191,9 +242,19 @@ export class ScanProcessor {
 
     const release = await this.scanSlots.acquire();
     try {
-      const stream = await this.objectStore.openReadStream(source);
+      const opened = await this.objectStore.openReadStream(source);
+      const policy = this.config.scan.contentPolicy;
+      const capture = policy.enabled ? captureStream(opened) : undefined;
+      const stream = capture?.stream ?? opened;
       try {
-        const isInfected = await this.scanner.scan(stream);
+        let isInfected = await this.scanner.scan(stream);
+        if (!isInfected && capture?.type()) {
+          isInfected = await this.violatesContentPolicy(
+            capture.content() ??
+              (await readAll(await this.objectStore.openReadStream(source))),
+            source,
+          );
+        }
         return await this.results.handle(
           {
             ...event.payload,

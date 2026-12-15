@@ -1,5 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 
+import {
+  DEFAULT_CONTENT_POLICY_LIMITS,
+  type ContentPolicyLimits,
+} from "./content-policy.js";
+
 /** Optional server-authenticated or mutual-TLS settings for Kafka. */
 export interface KafkaTlsConfig {
   ca?: string;
@@ -60,6 +65,8 @@ export interface AppConfig {
   };
   scan: {
     concurrency: number;
+    /** Post-ClamAV PDF active-content and archive-bomb checks. */
+    contentPolicy: ContentPolicyLimits & { enabled: boolean };
     maxFileSizeBytes: number;
     s3NotFoundMaxAttempts: number;
     s3NotFoundRetryBaseDelayMs: number;
@@ -438,6 +445,48 @@ export function loadConfig(
         1,
         "SCAN_CONCURRENCY",
       ),
+      contentPolicy: {
+        enabled: booleanValue(
+          environment.CONTENT_POLICY_ENABLED,
+          true,
+          "CONTENT_POLICY_ENABLED",
+        ),
+        maxArchiveDepth: positiveInteger(
+          environment.CONTENT_POLICY_MAX_ARCHIVE_DEPTH,
+          DEFAULT_CONTENT_POLICY_LIMITS.maxArchiveDepth,
+          "CONTENT_POLICY_MAX_ARCHIVE_DEPTH",
+        ),
+        maxArchiveEntries: positiveInteger(
+          environment.CONTENT_POLICY_MAX_ARCHIVE_ENTRIES,
+          DEFAULT_CONTENT_POLICY_LIMITS.maxArchiveEntries,
+          "CONTENT_POLICY_MAX_ARCHIVE_ENTRIES",
+        ),
+        maxCompressionRatio: positiveInteger(
+          environment.CONTENT_POLICY_MAX_COMPRESSION_RATIO,
+          DEFAULT_CONTENT_POLICY_LIMITS.maxCompressionRatio,
+          "CONTENT_POLICY_MAX_COMPRESSION_RATIO",
+        ),
+        maxExpandedBytes: positiveInteger(
+          environment.CONTENT_POLICY_MAX_EXPANDED_BYTES,
+          DEFAULT_CONTENT_POLICY_LIMITS.maxExpandedBytes,
+          "CONTENT_POLICY_MAX_EXPANDED_BYTES",
+        ),
+        maxNestedBufferBytes: positiveInteger(
+          environment.CONTENT_POLICY_MAX_NESTED_BUFFER_BYTES,
+          DEFAULT_CONTENT_POLICY_LIMITS.maxNestedBufferBytes,
+          "CONTENT_POLICY_MAX_NESTED_BUFFER_BYTES",
+        ),
+        maxPdfBytes: positiveInteger(
+          environment.CONTENT_POLICY_MAX_PDF_BYTES,
+          DEFAULT_CONTENT_POLICY_LIMITS.maxPdfBytes,
+          "CONTENT_POLICY_MAX_PDF_BYTES",
+        ),
+        ratioCheckMinBytes: positiveInteger(
+          environment.CONTENT_POLICY_RATIO_CHECK_MIN_BYTES,
+          DEFAULT_CONTENT_POLICY_LIMITS.ratioCheckMinBytes,
+          "CONTENT_POLICY_RATIO_CHECK_MIN_BYTES",
+        ),
+      },
       maxFileSizeBytes: positiveInteger(
         environment.MAX_SCAN_FILE_SIZE_BYTES,
         500 * 1024 * 1024,

@@ -322,6 +322,50 @@ objects. Run the scanner as an ECS Service when unhealthy-task replacement is
 required. The initial Kafka join participates in readiness; after that one-way
 latch, alarm separately on Kafka consumer errors or lag.
 
+## Content policy (after ClamAV)
+
+ClamAV matches malware signatures. Some hostile uploads carry no signature, so
+when ClamAV reports a file clean the scanner also inspects ZIP (including JAR,
+DOCX, XLSX), gzip, and PDF files, recognized by their leading bytes rather than
+their names. A violation is reported as `isInfected: true` with
+`status: "scanned"`, exactly like a signature match, so the file is quarantined
+through the existing path. The reason is logged as
+`File rejected by content policy`.
+
+- **Archive bombs.** Every member is decompressed (actual output, not declared
+  sizes) while counting. A file is rejected when the total expansion across all
+  nesting levels exceeds `CONTENT_POLICY_MAX_EXPANDED_BYTES`, when archives nest
+  deeper than `CONTENT_POLICY_MAX_ARCHIVE_DEPTH`, when there are more than
+  `CONTENT_POLICY_MAX_ARCHIVE_ENTRIES` members, when members overlap (the
+  overlapping-file bomb), or when a large member's compression ratio exceeds
+  `CONTENT_POLICY_MAX_COMPRESSION_RATIO`. ClamAV itself reports recursive bombs
+  clean because it caches identical members, so this check is what protects
+  reviewers and tooling that extract submissions.
+- **PDF active content.** PDFs are rejected when their objects use
+  `/JavaScript`, `/JS`, `/Launch`, `/SubmitForm`, `/ImportData`, `/RichMedia`,
+  or `/XFA`. Names are matched after decoding `#xx` escapes, outside string
+  literals, comments, and binary stream data, and inside compressed object
+  streams. Permission-protected PDFs (empty user password; RC4, AES-128, and
+  AES-256) are decrypted the way readers open them. PDFs inside archives are
+  checked too. Object streams that cannot be decoded (a user password is
+  required, an unusual filter, or a predictor) are rejected rather than trusted.
+
+The file is kept in memory while ClamAV reads it, bounded by
+`MAX_SCAN_FILE_SIZE_BYTES`. Nested members and PDFs larger than the buffer
+limits are counted but not inspected, and the log notes the partial
+inspection. Unreadable archives are left to ClamAV's verdict.
+
+| Variable                                 | Default       | Purpose                                        |
+| ---------------------------------------- | ------------- | ---------------------------------------------- |
+| `CONTENT_POLICY_ENABLED`                 | `true`        | Turns the content policy on or off             |
+| `CONTENT_POLICY_MAX_EXPANDED_BYTES`      | `10737418240` | Total decompressed bytes allowed (10 GiB)      |
+| `CONTENT_POLICY_MAX_ARCHIVE_DEPTH`       | `6`           | Maximum archive nesting (outer archive is 1)   |
+| `CONTENT_POLICY_MAX_ARCHIVE_ENTRIES`     | `1000000`     | Maximum members across all nesting levels      |
+| `CONTENT_POLICY_MAX_COMPRESSION_RATIO`   | `1000`        | Largest ratio allowed for large members        |
+| `CONTENT_POLICY_RATIO_CHECK_MIN_BYTES`   | `1073741824`  | Members smaller than this skip the ratio check |
+| `CONTENT_POLICY_MAX_NESTED_BUFFER_BYTES` | `268435456`   | Largest nested archive/PDF inspected in memory |
+| `CONTENT_POLICY_MAX_PDF_BYTES`           | `134217728`   | Largest PDF inspected for active content       |
+
 ## Configuration
 
 | Variable                                      | Default                  | Purpose                                                    |
